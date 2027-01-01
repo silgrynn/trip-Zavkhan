@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여행 미니 대시보드</title>
+<style>
+  :root{
+    --bg:#ffffff; --card:#f7f6f3; --line:#e9e7e2; --text:#37352f; --sub:#787774;
+    --accent:#448361; --accent-bg:#edf3ec; --warn:#d9730d; --warn-bg:#fbecdd; --blue:#337ea9; --blue-bg:#e7f3f8;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#191919; --card:#252525; --line:#333; --text:#e6e6e4; --sub:#9b9a97;
+      --accent:#6aaa7e; --accent-bg:#243327; --warn:#e8954a; --warn-bg:#3a2a1c; --blue:#5ea8d0; --blue-bg:#1e2d36; }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;padding:16px}
+  .wrap{max-width:720px;margin:0 auto}
+  header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:18px;font-weight:700}
+  .meta{color:var(--sub);font-size:12.5px}
+  .dday{background:var(--accent-bg);color:var(--accent);font-weight:700;border-radius:8px;padding:6px 12px;font-size:15px;white-space:nowrap}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+  .stat{background:var(--card);border-radius:10px;padding:10px 12px}
+  .stat .k{font-size:11.5px;color:var(--sub)}
+  .stat .v{font-size:16px;font-weight:700;margin-top:2px}
+  .bar{height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .tabs button{background:none;border:none;color:var(--sub);font:inherit;font-weight:600;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs button.on{color:var(--text);border-color:var(--text)}
+  .panel{display:none}.panel.on{display:block}
+  /* 일정 */
+  .day{display:grid;grid-template-columns:64px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .day:last-child{border-bottom:none}
+  .day .d{font-weight:700;font-size:13px}
+  .day .d small{display:block;color:var(--sub);font-weight:400;font-size:11.5px}
+  .day.today{background:var(--accent-bg);border-radius:8px;padding:10px 8px;margin:0 -8px;border-bottom-color:transparent}
+  .route{font-weight:600}
+  .act{color:var(--sub);font-size:13px}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;margin-right:4px;margin-top:4px;background:var(--blue-bg);color:var(--blue)}
+  .tag.tent{background:var(--warn-bg);color:var(--warn)}
+  .tag.flight{background:var(--accent-bg);color:var(--accent)}
+  /* 체크리스트 */
+  .cat{margin-bottom:12px}
+  .cat h3{font-size:13px;color:var(--sub);font-weight:600;margin-bottom:4px;display:flex;justify-content:space-between}
+  label.item{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+  label.item input{accent-color:var(--accent);width:15px;height:15px}
+  label.item input:checked + span{color:var(--sub);text-decoration:line-through}
+  /* 경비 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line)}
+  th{color:var(--sub);font-weight:600;font-size:12px}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  tfoot td{font-weight:700;border-bottom:none}
+  .conv{display:flex;gap:8px;align-items:center;margin-top:14px;background:var(--card);border-radius:10px;padding:10px 12px;flex-wrap:wrap}
+  .conv input{width:120px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit}
+  .conv b{font-variant-numeric:tabular-nums}
+  .note{font-size:11.5px;color:var(--sub);margin-top:14px}
+  @media (max-width:480px){ .stats{grid-template-columns:1fr 1fr} .stats .stat:last-child{grid-column:span 2} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title"></h1>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="dday" id="dday"></div>
+  </header>
+
+  <section class="stats">
+    <div class="stat"><div class="k">준비물</div><div class="v" id="packStat"></div><div class="bar"><i id="packBar"></i></div></div>
+    <div class="stat"><div class="k">예산 사용</div><div class="v" id="budgetStat"></div><div class="bar"><i id="budgetBar"></i></div></div>
+    <div class="stat"><div class="k">다음 항공편</div><div class="v" id="flightStat" style="font-size:14px"></div><div class="k" id="flightSub"></div></div>
+  </section>
+
+  <nav class="tabs">
+    <button class="on" data-tab="plan">일정</button>
+    <button data-tab="pack">체크리스트</button>
+    <button data-tab="money">경비</button>
+  </nav>
+
+  <section class="panel on" id="plan"></section>
+  <section class="panel" id="pack"></section>
+  <section class="panel" id="money"></section>
+
+  <p class="note">※ 예시 데이터입니다. 파일 위쪽 <code>TRIP</code> 객체만 고치면 전체가 바뀝니다.</p>
+</div>
+
+<script>
+/* ===========================================================
+   여기만 수정하세요 — 여행 데이터
+   =========================================================== */
+const TRIP = {
+  title: "🇲🇳 몽골 하늘호수 하이킹 (예시)",
+  place: "몽골 / 나이망 호수",
+  start: "2027-07-24",            // 출발일 (YYYY-MM-DD)
+  currency: { code: "MNT", krwPerUnit: 0.42 },   // 1 MNT ≒ 0.42원
+  budgetKRW: 2500000,
+  flights: [
+    { no: "OM310", from: "ICN", to: "UBN", date: "2027-07-24", dep: "01:50", arr: "04:30" },
+    { no: "OM307", from: "UBN", to: "ICN", date: "2027-07-31", dep: "18:15", arr: "22:25" }
+  ],
+  days: [
+    { stay: "로컬호텔", route: "인천 → 울란바토르 → 아르바이헤이르", act: "출국 / 이동", flight: true },
+    { stay: "게르캠프", route: "아르바이헤이르 → 후이싱 내민노르", act: "승마 1일차 · 워밍업 4~5km" },
+    { stay: "텐트캠핑", route: "시레트 호수", act: "승마 2일차 · 호숫가 트레킹 15km" },
+    { stay: "텐트캠핑", route: "후이스 호수", act: "승마 3일차 · 호숫가 트레킹 20km" },
+    { stay: "게르캠프", route: "부르힌 계곡 → 올랑초트갈랑 폭포", act: "승마 4일차 · 초원 15km" },
+    { stay: "게르캠프", route: "에르덴조 사원 → 카라코룸", act: "승마 5일차 · 초원·숲 5km" },
+    { stay: "로컬호텔", route: "카라코룸 → 울란바토르", act: "시내 이동 / 휴식" },
+    { stay: "",        route: "울란바토르 → 인천", act: "귀국", flight: true }
+  ],
+  checklist: {
+    "여권/티켓": ["여권", "여권 사본·사진", "E-ticket 사본", "현금 환전"],
+    "캠핑·방한": ["동계 침낭", "에어매트", "넥워머", "헤드랜턴"],
+    "의류": ["사계절 옷 1벌씩", "머플러/숄", "시내용 옷"],
+    "전자기기": ["보조배터리", "멀티어댑터", "카메라"]
+  },
+  expenses: [   // amount: 원화 기준
+    { item: "여행사 상품", cat: "패키지", amount: 1690000 },
+    { item: "항공 유류할증", cat: "항공", amount: 180000 },
+    { item: "동계 침낭", cat: "장비", amount: 240000 },
+    { item: "환전 (40만 MNT)", cat: "현지", amount: 168000 }
+  ]
+};
+/* =========================================================== */
+
+const $ = s => document.querySelector(s);
+const won = n => n.toLocaleString("ko-KR") + "원";
+const DAY_NAMES = ["일","월","화","수","목","금","토"];
+const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
+const today = new Date(); today.setHours(0,0,0,0);
+const start = parse(TRIP.start);
+const end = new Date(start); end.setDate(start.getDate() + TRIP.days.length - 1);
+const fmt = d => `${d.getMonth()+1}/${d.getDate()}(${DAY_NAMES[d.getDay()]})`;
+
+/* 저장(임베드 환경에서 막혀 있으면 메모리만 사용) */
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+const KEY = "tripdash:" + TRIP.title;
+let checked = store.get(KEY) || {};
+
+/* 헤더 */
+$("#title").textContent = TRIP.title;
+$("#meta").textContent = `${TRIP.place} · ${start.getFullYear()}. ${fmt(start)} ~ ${fmt(end)} · ${TRIP.days.length-1}박 ${TRIP.days.length}일`;
+const diff = Math.round((start - today) / 86400000);
+const dayIdx = Math.round((today - start) / 86400000);
+$("#dday").textContent = diff > 0 ? `D-${diff}` : (dayIdx < TRIP.days.length ? `여행 ${dayIdx+1}일차` : "여행 완료 ✓");
+
+/* 일정 */
+$("#plan").innerHTML = TRIP.days.map((d,i) => {
+  const date = new Date(start); date.setDate(start.getDate()+i);
+  const tags = [
+    d.stay && `<span class="tag ${d.stay.includes("텐트") ? "tent" : ""}">${d.stay}</span>`,
+    d.flight && `<span class="tag flight">✈ 항공</span>`
+  ].filter(Boolean).join("");
+  return `<div class="day ${i===dayIdx ? "today" : ""}">
+    <div class="d">${i+1}일차<small>${fmt(date)}</small></div>
+    <div><div class="route">${d.route}</div><div class="act">${d.act}</div>${tags}</div>
+  </div>`;
+}).join("");
+
+/* 체크리스트 */
+function renderPack(){
+  let total = 0, done = 0;
+  $("#pack").innerHTML = Object.entries(TRIP.checklist).map(([cat, items]) => {
+    const c = items.filter(it => checked[cat+"/"+it]).length;
+    total += items.length; done += c;
+    return `<div class="cat"><h3><span>${cat}</span><span>${c}/${items.length}</span></h3>${
+      items.map(it => `<label class="item"><input type="checkbox" data-k="${cat}/${it}" ${checked[cat+"/"+it] ? "checked" : ""}><span>${it}</span></label>`).join("")
+    }</div>`;
+  }).join("");
+  $("#packStat").textContent = `${done} / ${total}`;
+  $("#packBar").style.width = (total ? done/total*100 : 0) + "%";
+}
+$("#pack").addEventListener("change", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  checked[k] = e.target.checked; store.set(KEY, checked); renderPack();
+});
+renderPack();
+
+/* 경비 */
+const spent = TRIP.expenses.reduce((s,e) => s + e.amount, 0);
+const { code, krwPerUnit } = TRIP.currency;
+$("#money").innerHTML = `
+  <table>
+    <thead><tr><th>항목</th><th>분류</th><th class="n">금액</th></tr></thead>
+    <tbody>${TRIP.expenses.map(e => `<tr><td>${e.item}</td><td>${e.cat}</td><td class="n">${won(e.amount)}</td></tr>`).join("")}</tbody>
+    <tfoot>
+      <tr><td colspan="2">합계</td><td class="n">${won(spent)}</td></tr>
+      <tr><td colspan="2" style="font-weight:400;color:var(--sub)">예산 잔액</td><td class="n" style="color:${spent>TRIP.budgetKRW?'var(--warn)':'var(--accent)'}">${won(TRIP.budgetKRW - spent)}</td></tr>
+    </tfoot>
+  </table>
+  <div class="conv">
+    <input id="fx" type="number" inputmode="numeric" value="10000" aria-label="${code} 금액"> ${code} ≒ <b id="fxOut"></b>
+  </div>`;
+const updateFx = () => $("#fxOut").textContent = won(Math.round((+$("#fx").value || 0) * krwPerUnit));
+$("#fx").addEventListener("input", updateFx); updateFx();
+$("#budgetStat").textContent = Math.round(spent / TRIP.budgetKRW * 100) + "%";
+$("#budgetBar").style.width = Math.min(100, spent / TRIP.budgetKRW * 100) + "%";
+
+/* 다음 항공편 */
+const next = TRIP.flights.find(f => parse(f.date) >= today) || TRIP.flights[TRIP.flights.length-1];
+$("#flightStat").textContent = `${next.no} ${next.from}→${next.to}`;
+$("#flightSub").textContent = `${fmt(parse(next.date))} ${next.dep}`;
+
+/* 탭 */
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button, .panel").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); $("#" + b.dataset.tab).classList.add("on");
+}));
+</script>
+</body>
+</html>
